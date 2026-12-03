@@ -1176,13 +1176,6 @@ class AppDrawerFragment : Fragment() {
             val maxUsage = allAppsForUsage
                 .maxOfOrNull { prefs.getUsageCount(it.key) }
                 ?.takeIf { it > 0 } ?: 1
-            // LauncherFalu: the 3rd-highest open count = the bar for being a "favourite".
-            faluFavThreshold = allAppsForUsage
-                .map { prefs.getUsageCount(it.key) }
-                .filter { it > 0 }
-                .sortedDescending()
-                .take(FALU_FAVOURITE_COUNT)
-                .lastOrNull() ?: Int.MAX_VALUE
             renderFlowMode(items, maxUsage)
         }
         syncSelectionBar()
@@ -1193,11 +1186,8 @@ class AppDrawerFragment : Fragment() {
         flowLayout.flexDirection = FlexDirection.ROW
         flowLayout.flexWrap = FlexWrap.WRAP
         flowLayout.alignItems = AlignItems.CENTER
-        flowLayout.justifyContent = when (prefs.textAlignment) {
-            "left" -> JustifyContent.FLEX_START
-            "right" -> JustifyContent.FLEX_END
-            else -> JustifyContent.CENTER
-        }
+        // LauncherFalu: 2-column grid, each column left-aligned.
+        flowLayout.justifyContent = JustifyContent.FLEX_START
 
         val density = resources.displayMetrics.density
         val defaultTextColor = parseColorSafe(prefs.appTextColor, Color.GRAY)
@@ -1214,7 +1204,14 @@ class AppDrawerFragment : Fragment() {
         val hPad = (prefs.wordSpacing * density).toInt()
         val vPad = (prefs.lineSpacing * density).toInt()
 
-        items.forEach { item ->
+        // LauncherFalu: column-by-column order. Flexbox fills left→right, so interleave:
+        // 6 apps, 3 rows → [0,3] [1,4] [2,5] = apps 0-2 down the left, 3-5 down the right.
+        val rows = (items.size + 1) / 2
+        val ordered = (0 until rows).flatMap { r ->
+            listOfNotNull(items.getOrNull(r), items.getOrNull(r + rows))
+        }
+
+        ordered.forEach { item ->
             val tv = buildItemView(
                 item = item,
                 size = sizeForItem(item, maxUsage),
@@ -1226,9 +1223,15 @@ class AppDrawerFragment : Fragment() {
                 markerStyle = markerStyle,
                 typeface = typeface,
                 hPad = hPad, vPad = vPad,
-                gravity = Gravity.CENTER
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
             )
-            flowLayout.addView(tv)
+            // Each item takes exactly half the width; long names end with "…".
+            tv.maxLines = 1
+            tv.ellipsize = android.text.TextUtils.TruncateAt.END
+            val lp = FlexboxLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                flexBasisPercent = 0.5f
+            }
+            flowLayout.addView(tv, lp)
         }
     }
 
@@ -1575,9 +1578,14 @@ class AppDrawerFragment : Fragment() {
         // would be O(n^2) over the folder. That splits it from folderLabel, which still reads
         // prefs.folderStyle per row - the two look like sibling features but only one of them
         // depends on its neighbours.
-        // LauncherFalu: social apps get a brand-coloured first letter (see FaluStyle).
-        text = FaluStyle.brandInitial(app.displayLabel(markerStyle), app.packageName)
+        text = app.displayLabel(markerStyle)
         textSize = size
+        // LauncherFalu: cream monochrome icon on the start side of the name (cached in FaluIcons).
+        val iconPx = (32 * resources.displayMetrics.density).toInt()
+        FaluIcons.get(requireContext(), app.packageName, iconPx)?.let { icon ->
+            setCompoundDrawablesRelative(icon, null, null, null)
+            compoundDrawablePadding = (10 * resources.displayMetrics.density).toInt()
+        }
         setTextColor(color)
         // A paused profile's apps still enumerate, so they must read as present-but-inactive
         // rather than vanishing. Same 0.5 alpha the stale-shortcut rows use.
@@ -1832,12 +1840,9 @@ class AppDrawerFragment : Fragment() {
         Typography.buildTypeface(requireContext(), prefs.fontFamily, prefs.fontWeight)
             ?: Typeface.DEFAULT
 
-    // LauncherFalu: two sizes only - your most-opened apps are favourites, the rest are normal.
-    private var faluFavThreshold: Int = Int.MAX_VALUE
-
-    @Suppress("UNUSED_PARAMETER") // maxUsage kept so Slate's callers stay unchanged
-    private fun computeFontSize(usage: Int, maxUsage: Int): Float =
-        if (usage > 0 && usage >= faluFavThreshold) FALU_FAVOURITE_SIZE else FALU_NORMAL_SIZE
+    // LauncherFalu: one simple size for every app name, no usage-based scaling.
+    @Suppress("UNUSED_PARAMETER") // kept so Slate's callers stay unchanged
+    private fun computeFontSize(usage: Int, maxUsage: Int): Float = FALU_APP_TEXT_SIZE
 
     // ── Fast scroll ───────────────────────────────────────────────
 
@@ -3427,7 +3432,5 @@ class AppDrawerFragment : Fragment() {
     }
 }
 
-// LauncherFalu: favourite sizing (sp)
-private const val FALU_FAVOURITE_COUNT = 3
-private const val FALU_FAVOURITE_SIZE = 24f
-private const val FALU_NORMAL_SIZE = 19f
+// LauncherFalu: app name size (sp) - change this one number to resize all names
+private const val FALU_APP_TEXT_SIZE = 18f
