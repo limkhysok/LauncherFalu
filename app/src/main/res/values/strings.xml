@@ -2,7 +2,7 @@
 <resources>
 
     <!-- App -->
-    <string name="app_name" translatable="false">Slate</string>
+    <string name="app_name" translatable="false">LauncherFalu</string>
     <string name="accessibility_service_description">Allows Slate to lock the screen on double tap while keeping biometric unlock available.</string>
 
     <!-- Words used in many places -->
@@ -591,7 +591,7 @@
     <string name="privacy_opening_in_browser">Opening privacy policy in browser…</string>
 
     <!-- Names and symbols, not for translating -->
-    <string name="wordmark" translatable="false">slate</string>
+    <string name="wordmark" translatable="false">LauncherFalu</string>
     <string name="sample_letters" translatable="false">Aa</string>
     <string name="sample_app_name" translatable="false">Gmail</string>
     <string name="github_address" translatable="false">github.com/roufsyed/Slate-Minimal-Launcher</string>

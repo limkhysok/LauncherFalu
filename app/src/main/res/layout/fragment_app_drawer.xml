@@ -46,6 +46,13 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
+        <!-- LauncherFalu: warm lit "F" behind the app list (first child = drawn at the back) -->
+        <com.slate.launcher.LitLetterView
+            android:id="@+id/litLetter"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
         <com.slate.launcher.FitAwareScrollView
             android:id="@+id/scrollView"
             android:layout_width="match_parent"

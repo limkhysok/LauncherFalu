@@ -360,7 +360,9 @@ class AppDrawerFragment : Fragment() {
             )
         )
         val bg = parseColorSafe(prefs.backgroundColor)
-        scrollView.setBackgroundColor(bg)
+        // LauncherFalu: keep the list transparent so the lit "F" (LitLetterView) behind it shows.
+        // The screen colour still comes from requireView() below.
+        scrollView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         requireView().setBackgroundColor(bg)
         applySearchColors()
         if (prefs.showSearchBarOnHome && prefs.searchEnabled) {
@@ -1174,6 +1176,13 @@ class AppDrawerFragment : Fragment() {
             val maxUsage = allAppsForUsage
                 .maxOfOrNull { prefs.getUsageCount(it.key) }
                 ?.takeIf { it > 0 } ?: 1
+            // LauncherFalu: the 3rd-highest open count = the bar for being a "favourite".
+            faluFavThreshold = allAppsForUsage
+                .map { prefs.getUsageCount(it.key) }
+                .filter { it > 0 }
+                .sortedDescending()
+                .take(FALU_FAVOURITE_COUNT)
+                .lastOrNull() ?: Int.MAX_VALUE
             renderFlowMode(items, maxUsage)
         }
         syncSelectionBar()
@@ -1566,7 +1575,8 @@ class AppDrawerFragment : Fragment() {
         // would be O(n^2) over the folder. That splits it from folderLabel, which still reads
         // prefs.folderStyle per row - the two look like sibling features but only one of them
         // depends on its neighbours.
-        text = app.displayLabel(markerStyle)
+        // LauncherFalu: social apps get a brand-coloured first letter (see FaluStyle).
+        text = FaluStyle.brandInitial(app.displayLabel(markerStyle), app.packageName)
         textSize = size
         setTextColor(color)
         // A paused profile's apps still enumerate, so they must read as present-but-inactive
@@ -1822,12 +1832,12 @@ class AppDrawerFragment : Fragment() {
         Typography.buildTypeface(requireContext(), prefs.fontFamily, prefs.fontWeight)
             ?: Typeface.DEFAULT
 
-    private fun computeFontSize(usage: Int, maxUsage: Int): Float {
-        // Folders' aggregate usage can exceed any single app's maxUsage; clamp so neither folders
-        // nor unusually-pinned items ever render above the user's chosen maxFontSize.
-        val ratio = (usage.toFloat() / maxUsage).coerceIn(0f, 1f)
-        return prefs.minFontSize + ratio * (prefs.maxFontSize - prefs.minFontSize)
-    }
+    // LauncherFalu: two sizes only - your most-opened apps are favourites, the rest are normal.
+    private var faluFavThreshold: Int = Int.MAX_VALUE
+
+    @Suppress("UNUSED_PARAMETER") // maxUsage kept so Slate's callers stay unchanged
+    private fun computeFontSize(usage: Int, maxUsage: Int): Float =
+        if (usage > 0 && usage >= faluFavThreshold) FALU_FAVOURITE_SIZE else FALU_NORMAL_SIZE
 
     // ── Fast scroll ───────────────────────────────────────────────
 
@@ -3416,3 +3426,8 @@ class AppDrawerFragment : Fragment() {
         } catch (_: Exception) {}
     }
 }
+
+// LauncherFalu: favourite sizing (sp)
+private const val FALU_FAVOURITE_COUNT = 3
+private const val FALU_FAVOURITE_SIZE = 24f
+private const val FALU_NORMAL_SIZE = 19f

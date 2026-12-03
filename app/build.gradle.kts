@@ -1,9 +1,7 @@
 import java.util.Properties
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
 }
 
 val keystorePropsFile = rootProject.file("keystore.properties")
@@ -16,7 +14,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.slate.launcher"
+        applicationId = "com.limkhi.launcherfalu"
         minSdk = 26
         targetSdk = 36
         versionCode = 7
@@ -43,7 +41,9 @@ android {
         release {
             // findByName returns null when the signing config wasn't created (no keystore);
             // assigning null leaves the release APK unsigned for F-Droid's signing step.
-            signingConfig = signingConfigs.findByName("release")
+            // LauncherFalu: no keystore.properties → sign with the debug key so the small,
+            // optimised release APK can still be installed on LDPlayer.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -53,25 +53,9 @@ android {
         }
     }
 
-    val appName = groovy.xml.XmlParser().parse(file("src/main/res/values/strings.xml"))
-        .children()
-        .filterIsInstance<groovy.util.Node>()
-        .firstOrNull { it.attribute("name") == "app_name" }
-        ?.text()
-        ?.lowercase()
-        ?: "app"
-
-    applicationVariants.all {
-        val variant = this
-        variant.outputs.all {
-            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
-            output.outputFileName = "${appName}_${variant.versionName}_${variant.versionCode}_${variant.buildType.name}.apk"
-        }
-    }
-
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     // AGP 8.1+ embeds the current git revision into META-INF/version-control-info.textproto.
@@ -94,12 +78,6 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_1_8
-    }
-}
-
 // Keep the bundled in-app privacy policy in lockstep with the canonical repo-root copy.
 // Runs before any asset/resource merging so a stale or missing assets/PRIVACY_POLICY.md cannot
 // ship in an APK. Declares inputs/outputs explicitly so Gradle's up-to-date check and the
@@ -107,7 +85,7 @@ kotlin {
 // silently shipping an APK with no in-app privacy policy.
 val privacyPolicySource = rootProject.file("PRIVACY_POLICY.md")
 val privacyPolicyDest = layout.projectDirectory.file("src/main/assets/PRIVACY_POLICY.md")
-val copyPrivacyPolicy by tasks.registering(Copy::class) {
+val copyPrivacyPolicy = tasks.register<Copy>("copyPrivacyPolicy") {
     doFirst {
         check(privacyPolicySource.exists()) {
             "Privacy policy source missing at $privacyPolicySource - cannot build without it."

@@ -136,7 +136,7 @@ class PreferencesManager(context: Context) {
         const val DEFAULT_MIN_FONT_SIZE = 14
         const val DEFAULT_MAX_FONT_SIZE = 42
         const val DEFAULT_BACKGROUND_COLOR = "#000000"
-        const val DEFAULT_TEXT_COLOR = "#808080"
+        const val DEFAULT_TEXT_COLOR = "#FFFFFF"
 
         // Widget-strip typography defaults - these MUST match the legacy hardcoded values
         // inside QuickStripManager.createWidgetView() so existing users (no pref written) see
